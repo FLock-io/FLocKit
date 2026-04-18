@@ -1,0 +1,100 @@
+# =============================================================================
+# LLM Fine-tuning Configuration — Qwen2.5-72B-Instruct (QLoRA)
+# =============================================================================
+
+common_args:
+  # Template name — must match the template registry key.
+  template_name: "llm_finetuning"
+  # Project name for experiment tracking.
+  project_name: "FLockLLM_finetune"
+  # Disable HuggingFace tokenizer parallelism to avoid fork-safety warnings.
+  tokenizers_parallelism: false
+  # Execution mode. Options: "simulation" (local), "production" (FLock network).
+  run_mode: "simulation"
+  # Global random seed for reproducibility.
+  random_seed: 42
+
+data_args:
+  # Where to load the dataset from. Options: "huggingface", "local".
+  data_source: "huggingface"
+  # Local dataset path. "" = not used.
+  data_path: ""
+  # Client-split index file. "" = use all data.
+  data_indices_path: ""
+  # HuggingFace dataset identifier.
+  huggingface_dataset_name: "mesolitica/chatgpt4-malaysian-general-qa"
+  # HuggingFace dataset config/subset. null = default.
+  huggingface_dataset_config: null
+  # HuggingFace split to load.
+  huggingface_dataset_split: "train"
+  # Specific data files within the HF repo. null = all files.
+  huggingface_dataset_data_files: null
+  # Column-based filtering. null = no filter.
+  dataset_filter_column: null
+  dataset_filter_value: null
+  # Prefer Malay (*_ms) columns.
+  prefer_ms_for_malay: false
+
+model_args:
+  # ---- Foundation Model ----
+  foundation_model_name: "Qwen/Qwen2.5-72B-Instruct"
+  # Model source. Currently only "huggingface" is implemented.
+  foundation_model_source: "huggingface"
+  foundation_model_trust_remote_code: true
+
+  # ---- Device Configuration ----
+  # Options: "auto", "cuda:0", "cpu", "mps".
+  device_map: "auto"
+  # Explicit device override. null = use device_map.
+  device: null
+  bnb_4bit_cpu_offload: false
+
+  # ---- Adapter / LoRA ----
+  finetune_adapter: "qlora"
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  lora_target_modules: ["k_proj", "v_proj"]
+  resume_adapter_file: ""
+
+  # ---- Tokenizer ----
+  tokenizer_settings:
+    use_pretrained_tokenizer: true
+    pretrained_tokenizer_name: "Qwen/Qwen2.5-72B-Instruct"
+    chat_format: "chatml"
+
+train_args:
+  # Smaller batch for 72B model to manage VRAM.
+  proposer_train_batch_size: 16
+  proposer_train_micro_batch_size: 4
+  proposer_num_epochs: 3
+  proposer_learning_rate: 0.0003
+  proposer_val_set_size: 16
+  proposer_save_steps: 3
+  proposer_train_eval_split_ratio: 0.1
+  proposer_train_group_by_length: false
+  proposer_train_optimizer_name: "paged_adamw_8bit"
+  proposer_train_lr_scheduler_type: "constant"
+  proposer_train_warmup_steps: 1
+  proposer_train_weight_decay: 0.05
+  block_size: 1024
+  cutoff_len: 1024
+  federated_optimizer_name: "fedavg"
+
+evaluation_args:
+  voter_val_set_size: 5
+  eval_every_round: true
+  global_eval_micro_batch_size: 1
+
+tracking_args:
+  output_root: "output"
+  finetune_adapter_checkpoint_save_dir: "checkpoints/qwen-2.5-72b"
+  proposer_train_gradient_checkpointing: true
+  proposer_train_logging_steps: 10
+  proposer_model_save_steps: 40
+  save_total_limit: 3
+
+prompter_args:
+  # Options: "basic", "template", "chat".
+  prompter_type: "chat"
+  prompt_template_name: "default"

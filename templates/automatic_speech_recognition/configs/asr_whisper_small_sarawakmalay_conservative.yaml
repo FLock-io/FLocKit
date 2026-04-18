@@ -1,0 +1,137 @@
+# =============================================================================
+# ASR Whisper Fine-tuning Configuration — Conservative (LoRA, anti-drift)
+# Use this if the standard config still causes language drift to English.
+# =============================================================================
+
+common_args:
+  # Template name — must match the template registry key.
+  template_name: "automatic_speech_recognition"
+  # Audio decoding backend. Options: "soundfile", "sox", "" (empty = system default).
+  datasets_audio_backend: "soundfile"
+  # Execution mode. Options: "simulation" (local), "production" (FLock network).
+  run_mode: "simulation"
+  # Global random seed for reproducibility.
+  random_seed: 42
+
+data_args:
+  # ---- Data Source ----
+  # Where to load the dataset from. Options: "huggingface", "local".
+  data_source: "huggingface"
+  # HuggingFace dataset identifier (used when data_source = "huggingface").
+  dataset_name: "malaysia-ai/sarawakmalay-whisper-format"
+  # Local path to data directory (used when data_source = "local").
+  data_path: ""
+  # Client-split index file (JSON list of row indices). Leave "" to use all data.
+  data_indices_path: "data/asr_sarawakmalay_whisper_format_client_ids.json"
+  # HuggingFace dataset configuration name. null = default config.
+  hf_config_name: null
+  # Pin to a specific dataset revision/commit. null = latest.
+  dataset_revision: null
+
+  # ---- Data Splits ----
+  # Explicit HF split names. null = auto-detect / auto-split.
+  train_split: null
+  test_split: null
+  # Fraction of data reserved for evaluation when only one split exists.
+  test_size: 0.15
+  # LibriSpeech-specific subset. null = not LibriSpeech.
+  librispeech_subset: null
+
+  # ---- Column Mapping ----
+  # Name of the audio column. null = auto-detect.
+  audio_column: null
+  # Name of the text/transcription column. null = auto-detect.
+  text_column: null
+
+  # ---- Loader Workaround Fields ----
+  dataset_json_filename: "dataset.json"
+  dataset_audio_zip_filename: "sarawakmalay.zip"
+  dataset_audio_filename_column: "audio_filename"
+
+  # ---- Audio Processing ----
+  # Target audio sampling rate in Hz.
+  sampling_rate: 16000
+  # Maximum audio length in seconds. null = no limit.
+  max_audio_len_seconds: 30
+
+  # ---- Sample Limits ----
+  # Cap the number of training/test samples. null = use all.
+  max_train_samples: 500
+  max_test_samples: 200
+
+model_args:
+  # Pretrained model name or path.
+  model_name: "openai/whisper-small"
+  # Compute device. Options: "auto", "cuda:0", "cpu".
+  device: "cuda:0"
+
+  # ---- Language / Task ----
+  # ISO 639-1 language code. null = no language prompt.
+  language: "ms"
+  # Whisper task. Options: "transcribe", "translate".
+  task: "transcribe"
+  # Use processor-level language/task injection.
+  processor_with_language_task: false
+  # Inject forced_decoder_ids into generate() calls.
+  force_language_in_generate: true
+  # Freeze encoder to stabilize training.
+  freeze_encoder: true
+
+  # ---- Finetuning Method ----
+  # Options: "full", "lora".
+  finetune_method: "lora"
+  # Aggregate only LoRA adapter weights.
+  lora_state_only: true
+  # Very conservative LoRA settings to prevent drift.
+  lora_r: 8
+  lora_alpha: 16
+  lora_dropout: 0.1
+  # Override LR for LoRA. null = fall back to train_args.learning_rate.
+  lora_learning_rate: 5e-5
+  # LoRA weight decay.
+  lora_weight_decay: 0.0
+  # Minimal adapter — only target query and value projections.
+  lora_target_modules: ["q_proj", "v_proj"]
+
+train_args:
+  # Federated aggregation method. Options: "fedavg".
+  federated_optimizer_name: "fedavg"
+  # Base learning rate.
+  learning_rate: 1e-5
+  # L2 weight decay.
+  weight_decay: 0.01
+  # More aggressive gradient clipping for stability.
+  grad_clip_norm: 0.5
+  # Smaller batch for more stable gradients.
+  batch_size: 4
+  # Only 1 epoch per round to prevent overfitting.
+  num_epochs: 1
+  # No local eval split.
+  proposer_train_eval_split_ratio: 0.0
+  # Show tqdm progress bar during training.
+  show_progress: true
+  # Log training loss every N steps. 0 = disable.
+  log_every_steps: 20
+
+evaluation_args:
+  # Evaluation batch size.
+  eval_batch_size: 4
+  # Run evaluation after every FL round.
+  eval_every_round: true
+  # Maximum new tokens during generation.
+  max_new_tokens: 128
+  # Number of beams. 1 = greedy decoding.
+  num_beams: 1
+  # Show evaluation progress.
+  show_progress: true
+  # Reserved for downstream tooling / experiment metadata.
+  # Current ASR runtime does not use this field directly.
+  best_metric: "cer"
+  # Repetition penalty.
+  repetition_penalty: 1.2
+  # Block repeated n-grams.
+  no_repeat_ngram_size: 3
+
+inference_args:
+  num_examples: 10
+  out_dir: "output/asr_whisper_small_sarawakmalay_conservative"

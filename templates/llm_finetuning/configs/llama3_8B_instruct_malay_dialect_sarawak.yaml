@@ -1,0 +1,106 @@
+# =============================================================================
+# LLM Fine-tuning Configuration — LLaMA-3 8B Instruct + Malay Dialect Sarawak (QLoRA)
+# =============================================================================
+
+common_args:
+  # Template name — must match the template registry key.
+  template_name: "llm_finetuning"
+  # Project name for experiment tracking.
+  project_name: "FLockLLM_finetune"
+  # Task identifier for this experiment.
+  task_name: "malay_dialect_sarawak_llama3_8b"
+  # Disable HuggingFace tokenizer parallelism to avoid fork-safety warnings.
+  tokenizers_parallelism: false
+  # Execution mode. Options: "simulation" (local), "production" (FLock network).
+  run_mode: "simulation"
+  # Global random seed for reproducibility.
+  random_seed: 42
+
+data_args:
+  # Where to load the dataset from. Options: "huggingface", "local".
+  data_source: "huggingface"
+  # Local dataset path. "" = not used.
+  data_path: ""
+  # Client-split index file. Generate via: scripts/prepare_llm_malay_dialect_sarawak_clients.py
+  data_indices_path: "data/sarawak_iid_client_ids.json"
+  # HuggingFace dataset identifier.
+  huggingface_dataset_name: "mesolitica/Malay-Dialect-Instructions"
+  # HuggingFace dataset config/subset. null = default.
+  huggingface_dataset_config: null
+  # HuggingFace split to load.
+  huggingface_dataset_split: "train"
+  # This dataset stores multiple JSONL files. We only load Sarawak files.
+  # See: https://huggingface.co/datasets/mesolitica/Malay-Dialect-Instructions/tree/main
+  huggingface_dataset_data_files:
+    - "sarawak-malaysia.jsonl"
+    - "sarawak-malaysia-code.jsonl"
+  # Column-based filtering. null = no filter.
+  dataset_filter_column: null
+  dataset_filter_value: null
+  # Prefer Malay (*_ms) columns when both ms and non-ms columns exist.
+  prefer_ms_for_malay: true
+
+model_args:
+  # ---- Foundation Model ----
+  foundation_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
+  # Model source. Currently only "huggingface" is implemented.
+  foundation_model_source: "huggingface"
+  foundation_model_trust_remote_code: true
+
+  # ---- Device Configuration ----
+  # Options: "auto", "cuda:0", "cpu", "mps".
+  device_map: "auto"
+  device: null
+  bnb_4bit_cpu_offload: false
+
+  # ---- Adapter / LoRA ----
+  finetune_adapter: "qlora"
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  # LLaMA-style attention projection modules.
+  lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj"]
+  resume_adapter_file: ""
+
+  # ---- Tokenizer ----
+  tokenizer_settings:
+    use_pretrained_tokenizer: true
+    pretrained_tokenizer_name: "meta-llama/Meta-Llama-3-8B-Instruct"
+    # LLaMA-3 uses its own template — set null to use default apply_chat_template.
+    chat_format: null
+
+train_args:
+  proposer_train_batch_size: 8
+  proposer_train_micro_batch_size: 1
+  proposer_num_epochs: 1
+  proposer_learning_rate: 0.0003
+  proposer_val_set_size: 16
+  proposer_save_steps: 10
+  proposer_train_eval_split_ratio: 0.05
+  proposer_train_group_by_length: false
+  proposer_train_optimizer_name: "paged_adamw_8bit"
+  proposer_train_lr_scheduler_type: "constant"
+  proposer_train_warmup_steps: 1
+  proposer_train_weight_decay: 0.01
+  # LLaMA-3 supports longer context.
+  block_size: 4096
+  cutoff_len: 4096
+  federated_optimizer_name: "fedavg"
+
+evaluation_args:
+  voter_val_set_size: 5
+  eval_every_round: true
+  global_eval_micro_batch_size: 1
+
+tracking_args:
+  output_root: "output"
+  finetune_adapter_checkpoint_save_dir: "checkpoints/llama3-8b-sarawak"
+  proposer_train_gradient_checkpointing: true
+  proposer_train_logging_steps: 10
+  proposer_model_save_steps: 40
+  save_total_limit: 3
+
+prompter_args:
+  # Tokenization prefers tokenizer.apply_chat_template() when available.
+  prompter_type: "basic"
+  prompt_template_name: "default"

@@ -1,0 +1,106 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+# =============================================================================
+# FLocKit - Federated Learning Toolkit
+# =============================================================================
+
+[project]
+name = "flockit"
+version = "1.0.0"
+description = "FLocKit (FLock.io) — production-grade federated learning toolkit for the FLock protocol."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Ray", email = "rui@flock.io" }]
+keywords = ["federated-learning", "flock", "machine-learning", "llm", "fine-tuning", "mlx", "pytorch"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    # Deep learning framework
+    "torch",
+    "torchvision",
+
+    # Logging and configuration
+    "loguru",
+    "omegaconf",
+
+    # HuggingFace ecosystem
+    "transformers",
+    "datasets",
+    "peft",
+    "trl==0.17.0",
+    "huggingface_hub>=0.30.0,<1.0",
+    "hf_transfer",
+    "hf_xet",
+    "sentencepiece",
+
+    # Quantisation (optional — for LoRA/QLoRA 4-bit/8-bit training)
+    "bitsandbytes",
+
+    # HTTP server (FLock SDK)
+    "flask",
+
+    # Cloud storage
+    "boto3",
+
+    # Utilities
+    "psutil",
+    "scikit-learn",
+    "tqdm",
+
+    # MLX for Apple Silicon acceleration (macOS arm64 only)
+    "mlx; platform_system == 'Darwin' and platform_machine == 'arm64'",
+
+    # ASR template dependencies
+    "torchaudio",
+    "Levenshtein",
+    "librosa",
+    "soundfile",
+]
+
+[project.urls]
+Homepage = "https://flock.io"
+Repository = "https://github.com/FLock-io/FLocKit"
+Documentation = "https://github.com/FLock-io/FLocKit#readme"
+Issues = "https://github.com/FLock-io/FLocKit/issues"
+
+[project.scripts]
+flockit = "main:main"
+
+[tool.setuptools]
+py-modules = [
+    "arguments",
+    "bootstrap",
+    "constants",
+    "flockit_logger",
+    "main",
+]
+
+[tool.setuptools.packages.find]
+include = ["flock_sdk*", "templates*"]
+
+[tool.setuptools.package-data]
+templates = ["**/*.yaml", "**/*.json", "**/*.md", "**/*.txt"]
+
+# ---------------------------------------------------------------------------
+# uv configuration
+# ---------------------------------------------------------------------------
+
+[dependency-groups]
+dev = [
+    "build",
+    "pytest",
+    "ruff",
+]

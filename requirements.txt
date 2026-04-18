@@ -1,0 +1,49 @@
+# =============================================================================
+# FLocKit - Core Dependencies
+# =============================================================================
+
+# Deep learning framework
+torch
+torchvision
+
+# Logging and configuration
+loguru
+omegaconf
+
+# HuggingFace ecosystem
+transformers
+datasets
+peft
+trl==0.17.0
+huggingface_hub>=0.30.0,<1.0
+hf_transfer
+hf_xet
+sentencepiece
+
+# Quantisation (optional — for LoRA/QLoRA 4-bit/8-bit training)
+bitsandbytes
+
+# HTTP server (FLock SDK)
+flask
+
+# Cloud storage
+boto3
+
+# Utilities
+psutil
+scikit-learn
+tqdm
+
+# =============================================================================
+# MLX for Apple Silicon acceleration (macOS arm64 only)
+# =============================================================================
+mlx; platform_system == "Darwin" and platform_machine == "arm64"
+
+# =============================================================================
+# ASR Template Dependencies
+# =============================================================================
+torchaudio
+Levenshtein
+librosa
+soundfile
+

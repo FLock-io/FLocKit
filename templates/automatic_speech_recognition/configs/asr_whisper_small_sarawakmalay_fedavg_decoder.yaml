@@ -1,0 +1,101 @@
+# =============================================================================
+# ASR Whisper Fine-tuning Configuration — FedAvg (Full finetune, decoder only)
+# =============================================================================
+
+common_args:
+  # Template name — must match the template registry key.
+  template_name: "automatic_speech_recognition"
+  # Audio decoding backend. Options: "soundfile", "sox", "" (empty = system default).
+  datasets_audio_backend: "soundfile"
+  # Execution mode. Options: "simulation" (local), "production" (FLock network).
+  run_mode: "simulation"
+  # Global random seed for reproducibility.
+  random_seed: 42
+
+data_args:
+  # ---- Data Source ----
+  # Where to load the dataset from. Options: "huggingface", "local".
+  data_source: "huggingface"
+  # HuggingFace dataset identifier.
+  dataset_name: "malaysia-ai/sarawakmalay-whisper-format"
+  # Local path (used when data_source = "local").
+  data_path: ""
+  # Client-split index file. "" = use all data.
+  data_indices_path: "data/asr_sarawakmalay_whisper_format_client_ids.json"
+  # HuggingFace dataset configuration name. null = default.
+  hf_config_name: null
+  # Pin dataset revision. null = latest.
+  dataset_revision: null
+
+  # ---- Data Splits ----
+  train_split: null
+  test_split: null
+  test_size: 0.15
+  librispeech_subset: null
+
+  # ---- Column Mapping ----
+  audio_column: null
+  text_column: null
+
+  # ---- Loader Workaround Fields ----
+  dataset_json_filename: "dataset.json"
+  dataset_audio_zip_filename: "sarawakmalay.zip"
+  dataset_audio_filename_column: "audio_filename"
+
+  # ---- Audio Processing ----
+  sampling_rate: 16000
+  max_audio_len_seconds: 30
+
+  # ---- Sample Limits ----
+  max_train_samples: 500
+  max_test_samples: 200
+
+model_args:
+  model_name: "openai/whisper-small"
+  device: "cuda:0"
+
+  # ---- Language / Task ----
+  language: "ms"
+  task: "transcribe"
+  processor_with_language_task: false
+  force_language_in_generate: true
+  # Freeze encoder — train only decoder for full finetune.
+  freeze_encoder: true
+
+  # ---- Finetuning Method ----
+  # "full" = train all unfrozen parameters (decoder only since encoder is frozen).
+  finetune_method: "full"
+  lora_state_only: true
+  lora_r: 8
+  lora_alpha: 16
+  lora_dropout: 0.05
+  lora_learning_rate: null
+  lora_weight_decay: 0.0
+  lora_target_modules: ["q_proj", "k_proj", "v_proj", "out_proj"]
+
+train_args:
+  federated_optimizer_name: "fedavg"
+  learning_rate: 5e-5
+  weight_decay: 0.01
+  grad_clip_norm: 1.0
+  batch_size: 8
+  num_epochs: 2
+  proposer_train_eval_split_ratio: 0.0
+  show_progress: true
+  log_every_steps: 50
+
+evaluation_args:
+  eval_batch_size: 4
+  eval_every_round: true
+  max_new_tokens: 128
+  num_beams: 1
+  show_progress: true
+  # Reserved for downstream tooling / experiment metadata.
+  # Current ASR runtime does not use this field directly.
+  best_metric: "loss"
+  repetition_penalty: 1.2
+  no_repeat_ngram_size: 3
+
+inference_args:
+  num_examples: 10
+  out_dir: "output/asr_whisper_small_sarawakmalay_inference"

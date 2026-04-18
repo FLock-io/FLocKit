@@ -1,0 +1,138 @@
+# =============================================================================
+# Glucose Prediction — Federated Time-Series Prediction Configuration
+# =============================================================================
+
+common_args:
+  # Template name — must match the template registry key.
+  template_name: "time_series_prediction"
+  # Project name for experiment tracking.
+  project_name: "FLock_glucose_prediction"
+  # Execution mode. Options: "simulation" (local), "production" (FLock network).
+  run_mode: "simulation"
+  # Global random seed for reproducibility.
+  random_seed: 42
+
+data_args:
+  # Path to a single-column CSV listing per-patient data file paths.
+  # Example path — update to point to your own per-patient CSV index file.
+  data_path: "data/adults5.csv"
+
+  # ---- Time-Series Windowing ----
+  # Number of previous time steps used as input for prediction.
+  # Use 32+ for attention models.
+  num_previous_steps: 24
+  # Prediction horizon — how many steps ahead to predict.
+  prediction_window: 6
+
+  # ---- Data Splitting ----
+  # Fraction of data for training + validation (remainder goes to testing).
+  # Range: 0.0–1.0. Example: 0.7 = 70% train+val, 30% test.
+  train_ratio: 0.7
+  # Fraction of the training portion reserved for validation.
+  # Range: 0.0–1.0. Example: 0.05 = 5% of training+val goes to validation.
+  validation_split: 0.05
+
+  # ---- Normalization ----
+  # Legacy normalization divisor applied to raw glucose values.
+  normalize_para: 100.0
+  # Whether to normalize input features (zero-mean, unit-variance).
+  use_feature_normalization: true
+  # Whether to normalize target values.
+  use_target_normalization: false
+
+  # ---- Data Quality Validation ----
+  # Enable strict data quality checks (missing values, glucose range, variance).
+  # Set false to skip validation and use data as-is.
+  enable_data_quality_validation: false
+  # Minimum required sequence length to accept a patient's data.
+  min_sequence_length: 30
+
+model_args:
+  # ---- Model Selection ----
+  # Available models:
+  #   "glucose_lstm" or "lstm" — Original simple bidirectional LSTM
+  #   "glucose_lstm_attention"  — Enhanced LSTM with multi-head attention
+  #   "nnpg"                    — Simple feedforward neural network
+  model_name: "glucose_lstm"
+  # Model source. Options: "init" (create new), "local" (load from disk), "huggingface".
+  model_source: "init"
+  # Compute device. Options: "auto" (auto-detect GPU/CPU), "cuda:0", "cpu".
+  device: "auto"
+  # Note: Model architecture (hidden_size, num_layers, dropout, attention heads, etc.)
+  #        is defined in model/glucose_lstm.py → GlucoseLSTM / GlucoseLSTMAttention classes.
+
+train_args:
+  # ---- Batch Sizes ----
+  # Training batch size per patient. Use 16–32 for attention models.
+  proposer_train_batch_size: 32
+  # Validation batch size.
+  proposer_val_batch_size: 64
+  # Test batch size.
+  proposer_test_batch_size: 64
+
+  # ---- Optimizer & Learning Rate ----
+  # Local training epochs per FL round. Use 15+ for attention models.
+  proposer_num_epochs: 10
+  # Learning rate. Use 0.0005 for attention models.
+  proposer_learning_rate: 0.001
+  # Optimizer name. Options: "adam", "adamw", "sgd".
+  proposer_train_optimizer_name: "adamw"
+  # L2 weight decay. Use 0.05+ for attention models.
+  proposer_train_weight_decay: 0.01
+
+  # ---- Learning Rate Scheduler ----
+  # LR scheduler type. Options: "constant" (no decay), "cosine", "step".
+  proposer_train_lr_scheduler_type: "cosine"
+  # Decay factor for StepLR scheduler. Only used when scheduler = "step".
+  lr_scheduler_gamma: 0.5
+  # step_size = max(1, epochs / lr_scheduler_step_ratio). Only for "step" scheduler.
+  lr_scheduler_step_ratio: 3.0
+
+  # ---- Gradient Clipping ----
+  # Maximum gradient norm for clipping. Prevents exploding gradients.
+  grad_clip_norm: 1.0
+
+  # ---- Federated Learning ----
+  # Aggregation method. Options: "fedavg".
+  federated_optimizer_name: "fedavg"
+
+evaluation_args:
+  # Number of validation voters (framework parameter).
+  voter_val_set_size: 5
+
+tracking_args:
+  # Root directory for all output files.
+  output_root: "output"
+  # Directory for saving aggregated model checkpoints.
+  checkpoint_save_dir: "checkpoints/glucose_prediction"
+  # Recorded for config visibility and logs.
+  # Current glucose training code does not apply this flag yet.
+  proposer_train_gradient_checkpointing: true
+  # Log training loss every N epochs.
+  proposer_train_logging_steps: 5
+  # Save model checkpoint every N epochs.
+  proposer_model_save_steps: 10
+
+# =============================================================================
+# Example configurations for different models:
+#
+# Original LSTM (glucose_lstm):
+#   model_args.model_name: "glucose_lstm"
+#   model_args.hidden_size: 64
+#   train_args.proposer_train_batch_size: 64
+#   train_args.proposer_learning_rate: 0.001
+#   train_args.proposer_num_epochs: 10
+#
+# Attention LSTM (glucose_lstm_attention):
+#   model_args.model_name: "glucose_lstm_attention"
+#   model_args.hidden_size: 128
+#   model_args.num_layers: 3
+#   model_args.dropout: 0.3
+#   model_args.prediction_head_layers: [128, 64, 32]
+#   data_args.num_previous_steps: 32
+#   data_args.min_sequence_length: 40
+#   train_args.proposer_train_batch_size: 16
+#   train_args.proposer_learning_rate: 0.0005
+#   train_args.proposer_num_epochs: 15
+#   train_args.proposer_train_weight_decay: 0.05
+# =============================================================================

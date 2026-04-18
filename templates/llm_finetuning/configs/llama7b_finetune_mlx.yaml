@@ -1,0 +1,148 @@
+# =============================================================================
+# LLM Fine-tuning Configuration — TinyLlama 1.1B (MLX / Apple Silicon)
+# =============================================================================
+
+common_args:
+  # Template name — must match the template registry key.
+  template_name: "llm_finetuning"
+  # Project name for experiment tracking.
+  project_name: "FLockLLM_finetune"
+  # Disable HuggingFace tokenizer parallelism to avoid fork-safety warnings.
+  tokenizers_parallelism: false
+  # Execution mode. Options: "simulation" (local), "production" (FLock network).
+  run_mode: "simulation"
+  # Global random seed for reproducibility.
+  random_seed: 42
+
+data_args:
+  # Where to load the dataset from. Options: "huggingface", "local".
+  data_source: "huggingface"
+  # Local dataset path (used when data_source = "local"). File or directory.
+  data_path: ""
+  # Client-split index file (JSON list of row indices). "" = use all data.
+  data_indices_path: ""
+  # HuggingFace dataset identifier (used when data_source = "huggingface").
+  huggingface_dataset_name: "mesolitica/chatgpt4-malaysian-general-qa"
+  # HuggingFace dataset config/subset name. null = default config.
+  huggingface_dataset_config: null
+  # HuggingFace split to load. Options: "train", "test", "validation".
+  huggingface_dataset_split: "train"
+  # Load specific data files within the HF dataset repo.
+  # null = load all files. Provide as list: ["file1.jsonl", "file2.jsonl"].
+  huggingface_dataset_data_files: null
+  # Column-based filtering (applied after loading). null = no filter.
+  dataset_filter_column: null
+  dataset_filter_value: null
+  # Prefer Malay (*_ms) columns when both ms and non-ms columns exist.
+  prefer_ms_for_malay: false
+
+model_args:
+  # ---- Foundation Model ----
+  # Pretrained model identifier (HF hub name or local path).
+  foundation_model_name: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+  # Model source. Currently only "huggingface" is implemented.
+  foundation_model_source: "huggingface"
+  # Trust remote code from model repo (needed for some architectures).
+  foundation_model_trust_remote_code: true
+
+  # ---- Device Configuration ----
+  # Device mapping strategy. Options: "auto", "cuda:0", "cpu", "mps".
+  # "auto" distributes layers across available GPUs; "mps" triggers MLX on Apple Silicon.
+  device_map: "auto"
+  # Explicit device override. null = use device_map instead.
+  device: null
+  # Allow CPU offload for 4-bit quantized layers. Set false to avoid
+  # cross-device training errors (recommended for single-GPU setups).
+  bnb_4bit_cpu_offload: false
+
+  # ---- Adapter / LoRA Configuration ----
+  # Fine-tuning method. Options: "lora", "qlora" (quantized LoRA).
+  finetune_adapter: "qlora"
+  # LoRA rank — trade-off between capacity and parameter count.
+  lora_r: 16
+  # LoRA scaling factor. Typical: 1–2× lora_r.
+  lora_alpha: 32
+  # LoRA dropout for regularization. Range: 0.0–0.5.
+  lora_dropout: 0.05
+  # Target modules for LoRA injection. [] = auto-detect from model architecture.
+  # Common options: "q_proj", "k_proj", "v_proj", "o_proj".
+  lora_target_modules: ["k_proj", "v_proj"]
+  # Resume from a previously saved adapter checkpoint path. "" = train from scratch.
+  resume_adapter_file: ""
+
+  # ---- Tokenizer Configuration ----
+  # NOTE: ``use_pretrained_tokenizer`` and ``pretrained_tokenizer_name`` are
+  # accepted for backward compatibility but are no-ops at training time —
+  # the loader always tokenises with ``foundation_model_name``. ``chat_format``
+  # is only consumed when reloading a pretrained LoRA via ``lora_name``;
+  # normal training uses the tokenizer's own chat template.
+  tokenizer_settings:
+    use_pretrained_tokenizer: true
+    pretrained_tokenizer_name: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+    chat_format: "llama2"
+
+train_args:
+  # Effective batch size = proposer_train_batch_size.
+  # Gradient accumulation steps = batch_size / micro_batch_size.
+  proposer_train_batch_size: 32
+  # Per-device micro-batch size. Reduce if OOM.
+  proposer_train_micro_batch_size: 8
+  # Number of local training epochs per FL round.
+  proposer_num_epochs: 20
+  # Learning rate for the optimizer.
+  proposer_learning_rate: 0.0003
+  # Number of validation samples held out for local eval.
+  proposer_val_set_size: 16
+  # Save adapter checkpoint every N steps.
+  proposer_save_steps: 3
+  # Fraction of data split for global evaluation (voter_eval_dataset).
+  # Range: 0.0–1.0. 0.0 = no eval split.
+  proposer_train_eval_split_ratio: 0.1
+  # Group training samples by length to minimize padding.
+  proposer_train_group_by_length: false
+  # Optimizer name. Options: "adamw", "paged_adamw_8bit", "sgd", "adafactor".
+  proposer_train_optimizer_name: "paged_adamw_8bit"
+  # Learning rate scheduler. Options: "constant", "cosine", "linear", "polynomial".
+  proposer_train_lr_scheduler_type: "constant"
+  # Number of warmup steps for learning rate scheduler.
+  proposer_train_warmup_steps: 1
+  # L2 weight decay for the optimizer.
+  proposer_train_weight_decay: 0.05
+  # Maximum sequence length for attention computation.
+  block_size: 1024
+  # Maximum tokenized sample length (samples are truncated to this length).
+  cutoff_len: 1024
+  # Federated aggregation method. Options: "fedavg".
+  federated_optimizer_name: "fedavg"
+
+evaluation_args:
+  # Number of validation voters (framework parameter).
+  voter_val_set_size: 5
+  # Run evaluation after every FL round.
+  eval_every_round: true
+  # Per-device batch size for global evaluation. Keep small to limit VRAM usage.
+  global_eval_micro_batch_size: 1
+
+tracking_args:
+  # Root directory for all output files.
+  output_root: "output"
+  # Directory for saving LoRA/QLoRA adapter checkpoints.
+  finetune_adapter_checkpoint_save_dir: "checkpoints/tinyllama-1.1b"
+  # Enable gradient checkpointing to reduce memory usage (trades compute for memory).
+  proposer_train_gradient_checkpointing: true
+  # Log training loss every N steps.
+  proposer_train_logging_steps: 1
+  # Save model checkpoint every N steps.
+  proposer_model_save_steps: 40
+  # Maximum number of checkpoints to keep on disk. Oldest are deleted first.
+  save_total_limit: 3
+
+prompter_args:
+  # Prompter type for dataset formatting.
+  # Options:
+  #   "basic"    — Instruction/input/output format
+  #   "template" — Custom Jinja2 template (requires prompt_template_name)
+  #   "chat"     — JSON chat format with system/user/assistant fields
+  prompter_type: "chat"
+  # Template name (only used when prompter_type = "template").
+  prompt_template_name: "default"

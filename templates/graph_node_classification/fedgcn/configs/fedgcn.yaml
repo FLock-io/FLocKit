@@ -1,0 +1,83 @@
+# =============================================================================
+# FedGCN — Federated Graph Convolutional Network Configuration
+# =============================================================================
+
+common_args:
+  # Template name — must match the template registry key.
+  template_name: "graph_node_classification"
+  # Project name for experiment tracking.
+  project_name: "FLock_fedgcn"
+  # Execution mode. Options: "simulation" (local), "production" (FLock network).
+  run_mode: "simulation"
+  # Global random seed for reproducibility (only applied when enable_seed = true).
+  random_seed: 42
+  # Enable deterministic seeding for Python, NumPy, and PyTorch.
+  enable_seed: false
+
+data_args:
+  # Path to the graph dataset file or directory.
+  # Supports: .pkl, .npz, .json files, or a directory with cora.content + cora.cites.
+  # Example path — update to point to your own graph dataset directory.
+  data_path: "data/cora"
+
+  # Global class label list — ensures all clients use the same label→index mapping.
+  # Must list ALL classes in sorted canonical order.
+  # Set to null to infer from the dataset (unsafe in federated settings).
+  class_labels: [
+    "Case_Based",
+    "Genetic_Algorithms",
+    "Neural_Networks",
+    "Probabilistic_Methods",
+    "Reinforcement_Learning",
+    "Rule_Learning",
+    "Theory"
+  ]
+  # Total number of classes (must match class_labels length).
+  num_classes: 7
+
+  # ---- Data Splitting ----
+  # Fraction of nodes used for training. Range: 0.0–1.0.
+  train_ratio: 0.6
+  # Fraction of nodes used for validation. Range: 0.0–1.0.
+  val_ratio: 0.2
+  # Fraction of nodes used for testing. Range: 0.0–1.0.
+  # train_ratio + val_ratio + test_ratio should equal 1.0.
+  test_ratio: 0.2
+
+model_args:
+  # GCN model type. Currently only "simple_gcn" is supported.
+  model_name: "simple_gcn"
+  # Compute device. Options: "auto" (auto-detect GPU/CPU), "cuda", "cuda:0", "cpu".
+  device: "auto"
+  # Note: Model architecture (hidden_dim=16, num_layers=2, dropout=0.5, activation="relu",
+  #        use_bias=true) is defined in model/simple_gcn.py → SimpleGCN class.
+
+train_args:
+  # ---- Training Configuration ----
+  # Local training epochs per FL round.
+  proposer_num_epochs: 2
+  # Learning rate for the local optimizer.
+  proposer_learning_rate: 0.005
+  # Optimizer name. Options: "adam", "adamw", "sgd".
+  proposer_train_optimizer_name: "adam"
+  # L2 regularization weight decay.
+  proposer_train_weight_decay: 5e-4
+  # Federated aggregation method. Options: "fedavg".
+  federated_optimizer_name: "fedavg"
+
+evaluation_args:
+  # Number of validation voters (framework parameter).
+  voter_val_set_size: 5
+  # Primary evaluation metric. Options: "accuracy", "loss".
+  # "accuracy" returns test accuracy; "loss" returns average cross-entropy loss.
+  eval_metric: "accuracy"
+
+tracking_args:
+  # Root directory for all output files.
+  output_root: "output"
+  # Directory for saving aggregated model checkpoints.
+  checkpoint_save_dir: "checkpoints/fedgcn"
+  # Log training loss every N epochs.
+  proposer_train_logging_steps: 10
+  # Save model checkpoint every N epochs.
+  proposer_model_save_steps: 50
